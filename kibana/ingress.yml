@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kibana-ingress
+  namespace: elk
+  annotations:
+    # Añadir aquí las anotaciones específicas del Ingress Controller 
+    # Por ejemplo, para Nginx Ingress Controller:
+    # nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    # nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: nginx #
+  tls:
+  - hosts:
+    - # subdominio para Kibana
+    secretName: kibana-tls-secret # Nombre del Secret que contiene el certificado TLS
+  rules:
+  - host:  # subdominio para Kibana
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kibana # Nombre del servicio de Kibana
+            port:
+              number: 5601 # Puerto del servicio de Kibana

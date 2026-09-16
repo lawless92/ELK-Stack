@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-config
+  namespace: elk
+  labels:
+    app: logstash
+data:
+  logstash.conf: |
+    input {
+      beats {
+        port => 5044
+      }
+    }
+    filter {
+     
+    }
+        output {
+      elasticsearch { # Se actualiza el FQDN del servicio de Elasticsearch
+        hosts => ["http://elasticsearch.elk.svc.cluster.local:9200"]
+        index => ""
+        action => "create"
+        user => "${ELASTIC_USERNAME}"
+        password => "${ELASTIC_PASSWORD}"
+        pipeline => ""
+      }

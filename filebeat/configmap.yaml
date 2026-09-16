@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: elk
+data:
+  filebeat.yml: |-
+    filebeat.inputs:
+    - type: container
+      paths:
+        - /var/log/containers/*.log
+    - type: filestream
+      id: nginx-controller-logs
+      compression: auto
+      parsers:
+        - container: ~
+      paths:
+        - /var/log/containers/*ingress-nginx-controller*.log
+      prospector:
+        scanner:
+          fingerprint.enabled: true
+      file_identity.fingerprint: ~
+    processors:
+      - add_kubernetes_metadata:
+          host: ${NODE_NAME}
+          # Al permitir los valores por defecto, Filebeat usará su lógica interna
+          # para descubrir metadatos de cualquier namespace automáticamente.
+          default_indexers.enabled: true
+          default_matchers.enabled: true
+          matchers:
+            - logs_path:
+                logs_path: "/var/log/pods/"
+                resource_type: "pod"
+
+    output.logstash:
+      hosts: ["logstash.elk.svc.cluster.local:5044"]
+    
+    setup.datastreams.enabled: false
+    setup.ilm.enabled: false
+    setup.template.enabled: false

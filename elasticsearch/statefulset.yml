@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elastic-node
+  namespace: elk
+  labels:
+    app: elasticsearch
+spec:
+  serviceName: elasticsearch
+  replicas: 1 # Para Dev está bien 1. Para Prod, subir a 2 o 3.
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      containers:
+      - name: elasticsearch
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+        env:
+        - name: node.name
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: cluster.name
+          value: "docker-cluster"
+        - name: discovery.type
+          value: single-node
+        - name: xpack.security.enabled
+          value: "true" 
+        - name: ELASTIC_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: elk-credentials
+              key: elastic-username
+        - name: ELASTIC_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elk-credentials
+              key: elastic-password
+        - name: xpack.security.enrollment.enabled
+          value: "false"
+        - name: xpack.security.http.ssl.enabled
+          value: "false"
+        # CONFIGURACIÓN CRÍTICA DE MEMORIA
+        - name: ES_JAVA_OPTS
+          value: "-Xms1536m -Xmx1536m" # Asignado 1.5Gi (50% de los 3Gi de límite) para mejor rendimiento
+        ports:
+        - containerPort: 9200
+          name: rest
+        - containerPort: 9300
+          name: inter-node
+
+        readinessProbe:
+          exec:
+            command:
+            - bash
+            - -c
+            - "curl -s -u ${ELASTIC_USERNAME}:${ELASTIC_PASSWORD} http://localhost:9200/_cluster/health"
+          initialDelaySeconds: 20 # Espera 20 segundos antes de empezar a revisar
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "2Gi" 
+            cpu: "800m" # Incrementado ligeramente para estabilidad en arranque
+          limits:
+            memory: "3Gi" 
+            cpu: "1.5"
+        volumeMounts:
+        - name: data
+          mountPath: /usr/share/elasticsearch/data
+  # ESTO GARANTIZA QUE LOS DATOS NO SE BORREN AL REINICIAR
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 30Gi # Tamaño del disco para logs 
+      # storageClassName: standard # Descomentar si usas una clase específica (ej: gp2 en AWS, standard en GKE/Minikube)
